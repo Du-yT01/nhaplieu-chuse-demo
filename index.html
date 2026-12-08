@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>[Bản thử] Nhập Liệu Nhà Máy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/luong.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Phân hệ"></nav>
+  <main id="main"><div class="empty"><b>Đang mở dữ liệu…</b></div></main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<input type="file" id="restore-file" accept="application/json,.json" hidden>
+
+<script src="js/vendor/xlsx-style.min.js"></script><script>window.XLSX_STYLE = XLSX;</script>
+<script src="js/vendor/xlsx.full.min.js"></script>
+<script src="js/factories.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/db.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/export.js"></script>
+<script src="js/ui/core.js"></script>
+<script src="js/ui/m-trips.js"></script>
+<script src="js/ui/m-crew.js"></script>
+<script src="js/ui/m-dongdong.js"></script>
+<script src="js/ui/m-canu.js"></script>
+<script src="js/ui/m-ckcd.js"></script>
+<script src="js/ui/m-chathung.js"></script>
+<script src="js/ui/m-xenang.js"></script>
+<script src="js/ui/m-nhamay.js"></script>
+<script src="js/ui/m-tc-crews.js"></script>
+<script src="js/ui/m-tc-vt.js"></script>
+<script src="js/ui/m-slips.js"></script>
+<script src="js/ui/m-kcs.js"></script>
+<script src="js/ui/m-goods.js"></script>
+<script src="js/ui/m-attendance.js"></script>
+<script src="js/ui/m-catalog.js"></script>
+<script src="js/ui/m-luong.js"></script>
+<script src="js/ui/m-log.js"></script>
+<script>App.start();</script>
+</body>
+</html>
