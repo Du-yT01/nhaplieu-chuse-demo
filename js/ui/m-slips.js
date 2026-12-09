@@ -12,7 +12,7 @@
   const slips = () => DB.all('fg_slips').filter(s => s.period === App.pid).sort((a, b) => a.date.localeCompare(b.date) || a.zone.localeCompare(b.zone) || (a.line || '').localeCompare(b.line || ''));
   const slipQty = (s, prod) => E.sum(s.rows || [], r => (!prod || rowDef(r.row).product === prod) ? +r.qty || 0 : 0);
   const slipBanh = s => E.sum(s.rows || [], r => +r.banh || 0);
-  // Kết chuyển sang năm sau (Chư Sê): từng dòng loại mủ có số bánh / tấn kết chuyển; trong năm = tổng − kết chuyển
+  // Kết chuyển sang năm sau (Chư Sê): từng dòng loại mủ có số bánh / tấn kết chuyển, nhập riêng, không trừ vào số bánh / khối lượng thường
   const KC = () => !!(window.Factories.cur || {}).ketChuyen;
   const slipKc = (s, prod) => E.sum(s.rows || [], r => (!prod || rowDef(r.row).product === prod) ? +r.kcQty || 0 : 0);
 
@@ -49,7 +49,7 @@
     const byRow = Object.fromEntries((s.rows || []).map(r => [r.row, r]));
     // Cột kết chuyển: hiện sẵn khi phiếu đã có kết chuyển, không thì bấm "＋ Kết chuyển"
     const kc = KC(), kcOn = kc && (s.rows || []).some(r => +r.kcBanh || +r.kcQty);
-    const kcHead = kc ? '<th class="r kc-c">Kết chuyển (bánh)</th><th class="r kc-c">Kết chuyển (tấn)</th><th class="r kc-c">Trong năm</th>' : '';
+    const kcHead = kc ? '<th class="r kc-c">Kết chuyển (bánh)</th><th class="r kc-c">Kết chuyển (tấn)</th>' : '';
     const form = `<form id="sl-form">
       <div class="toolbar" style="justify-content:space-between"><b>PHIẾU NHẬP KHO THÀNH PHẨM</b><span class="muted small">BM 03/CBCS-QT8.0 ${s.id ? '· <span class="mono">' + esc(s.id) + '</span>' : ''}</span></div>
       <div class="fields">
@@ -59,18 +59,17 @@
         <div class="field"><label for="sl-zone">Đơn vị</label><select id="sl-zone" data-act="sl-zone"${dis}>${App.opts(ZONES.map(z => [z, E.SLIP_UNITS[z]]), s.zone)}</select></div>
         <div class="field"${s.zone === 'cty' ? '' : ' hidden'} id="sl-line-f"><label for="sl-line">Dây chuyền</label><select id="sl-line"${dis}>${App.opts(Object.entries(E.SLIP_LINES), s.line, 'Chọn dây chuyền')}</select></div>
       </div>
-      ${kc ? `<div class="toolbar kc-bar"><button type="button" class="btn sm" data-act="sl-kc-toggle" aria-pressed="${kcOn}">${kcOn ? '− Ẩn kết chuyển' : '＋ Kết chuyển'}</button><span class="muted small">Phần sản lượng kết chuyển sang năm sau: nhập số bánh kết chuyển của từng loại mủ, tấn tự quy từ số bánh; phần trong năm = tổng − kết chuyển. Kết chuyển tính riêng ở Bảng lương A1.</span></div>` : ''}
+      ${kc ? `<div class="toolbar kc-bar"><button type="button" class="btn sm" data-act="sl-kc-toggle" aria-pressed="${kcOn}">${kcOn ? '− Ẩn kết chuyển' : '＋ Kết chuyển'}</button><span class="muted small">Phần sản lượng kết chuyển sang năm sau: nhập số bánh kết chuyển của từng loại mủ, tấn tự quy từ số bánh. Số kết chuyển nhập riêng, không trừ vào số bánh / khối lượng thường; tính lương riêng ở Bảng lương A1.</span></div>` : ''}
       <div class="scroll"><table class="fg-grid${kcOn ? ' kc-on' : ''}"><thead><tr><th>TT</th><th>Loại mủ</th><th class="r">Số bánh</th><th class="r">Khối lượng (tấn)</th>${kcHead}<th>Chất lượng</th><th>Ghi chú</th></tr></thead><tbody>
       ${E.SLIP_ROWS.map((d, i) => { const r = byRow[d.id] || {};
         return `<tr data-row="${d.id}"><td class="muted">${String(i + 1).padStart(2, '0')}</td><td class="nw">${esc(d.label)}${d.canGo ? ` <select data-f="pallet" aria-label="Loại pallet"${dis}>${App.opts([['sat', 'Sắt'], ['go', 'Gỗ']], r.pallet || 'sat')}</select>` : d.pallet ? ' <span class="muted small">sắt</span>' : ''}</td>
           <td class="r"><input type="number" min="0" step="1" data-f="banh" data-act="sl-banh" value="${r.banh || ''}" style="width:80px" aria-label="${esc(d.label)} số bánh"${dis}></td>
           <td class="r"><input type="number" min="0" step="0.001" data-f="qty" data-act="sl-qty" value="${r.qty || ''}" style="width:96px" aria-label="${esc(d.label)} khối lượng"${dis}><div class="small warnc" data-chk></div></td>
           ${kc ? `<td class="r kc-c"><input type="number" min="0" step="1" data-f="kcBanh" data-act="sl-kcb" value="${r.kcBanh || ''}" style="width:72px" aria-label="${esc(d.label)} số bánh kết chuyển"${dis}></td>
-          <td class="r kc-c"><input type="number" min="0" step="0.001" data-f="kcQty" data-act="sl-kcq" value="${r.kcQty || ''}" style="width:88px" aria-label="${esc(d.label)} tấn kết chuyển"${dis}><div class="small warnc" data-kchk></div></td>
-          <td class="r kc-c small" data-tn></td>` : ''}
+          <td class="r kc-c"><input type="number" min="0" step="0.001" data-f="kcQty" data-act="sl-kcq" value="${r.kcQty || ''}" style="width:88px" aria-label="${esc(d.label)} tấn kết chuyển"${dis}><div class="small warnc" data-kchk></div></td>` : ''}
           <td><input type="text" data-f="quality" value="${esc(r.quality || '')}" style="width:76px" aria-label="Chất lượng"${dis}></td>
           <td><input type="text" data-f="note" value="${esc(r.note || '')}" style="width:110px" aria-label="Ghi chú"${dis}></td></tr>`; }).join('')}
-      </tbody><tfoot><tr><td></td><td>Tổng</td><td class="r" id="sl-tb">${F.n(slipBanh(s))}</td><td class="r" id="sl-tq">${F.t(slipQty(s))}</td>${kc ? '<td class="r kc-c" id="sl-kb"></td><td class="r kc-c" id="sl-kq"></td><td class="r kc-c small" id="sl-tn"></td>' : ''}<td colspan="2"></td></tr></tfoot></table></div>
+      </tbody><tfoot><tr><td></td><td>Tổng</td><td class="r" id="sl-tb">${F.n(slipBanh(s))}</td><td class="r" id="sl-tq">${F.t(slipQty(s))}</td>${kc ? '<td class="r kc-c" id="sl-kb"></td><td class="r kc-c" id="sl-kq"></td>' : ''}<td colspan="2"></td></tr></tfoot></table></div>
       <div class="field"><label for="sl-note">Ghi chú phiếu</label><input type="text" id="sl-note" value="${esc(s.note || '')}"${dis}></div>
     </form>`;
     return form;
@@ -91,14 +90,13 @@
       tr.querySelector('[data-chk]').textContent = b && q && Math.abs(exp - q) > d.kg / 1000 + 1e-9 ? `${F.n(b)} bánh × ${F.n(d.kg, d.kg % 1 ? 3 : 0)} kg = ${F.t(exp)} t` : '';
       const ib = tr.querySelector('[data-f=kcBanh]');
       if (ib) {
-        const cb = +ib.value || 0, cq = +tr.querySelector('[data-f=kcQty]').value || 0, over = cb > b || cq > q + 1e-9;
+        const cb = +ib.value || 0, cq = +tr.querySelector('[data-f=kcQty]').value || 0, exk = cb * d.kg / 1000;
         kb += cb; kq += cq;
-        tr.querySelector('[data-kchk]').textContent = over ? 'Lớn hơn tổng' : '';
+        tr.querySelector('[data-kchk]').textContent = cb && cq && Math.abs(exk - cq) > d.kg / 1000 + 1e-9 ? `${F.n(cb)} bánh × ${F.n(d.kg, d.kg % 1 ? 3 : 0)} kg = ${F.t(exk)} t` : '';
         tr.classList.toggle('kc-row', !!(cb || cq));
-        tr.querySelector('[data-tn]').innerHTML = cb || cq ? `${F.n(b - cb)} bánh<div class="muted">${F.t(q - cq)} t</div>` : '';
       }
     });
-    if (ov.querySelector('#sl-kb')) { ov.querySelector('#sl-kb').textContent = kb ? F.n(kb) : ''; ov.querySelector('#sl-kq').textContent = kq ? F.t(kq) : ''; ov.querySelector('#sl-tn').innerHTML = kb || kq ? `${F.n(tb - kb)} bánh<div class="muted">${F.t(tq - kq)} t</div>` : ''; }
+    if (ov.querySelector('#sl-kb')) { ov.querySelector('#sl-kb').textContent = kb ? F.n(kb) : ''; ov.querySelector('#sl-kq').textContent = kq ? F.t(kq) : ''; }
     ov.querySelector('#sl-tb').textContent = F.n(tb);
     ov.querySelector('#sl-tq').textContent = F.t(tq);
   }

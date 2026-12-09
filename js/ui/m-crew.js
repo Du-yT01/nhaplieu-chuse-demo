@@ -76,7 +76,7 @@
       + (C.autoSl ? (isMonthSl(keyOf(s)) ? monthSlIn(keyOf(s), canE)
         : (v => `<div class="small mono sl-auto" title="${esc(slFrom(keyOf(s)))}">${v ? 'SL ' + F.t(v) + ' t' : '<span class="muted">SL —</span>'}</div>`)((E.crewAutoSl(App.D(), kind, s.date || dateOf(ui.day)) || {})[keyOf(s)])) : '')
       + (C.sl && !C.autoSl && (canE || !s.virtual) ? (canE ? `<input type="number" class="sl-in" min="0" step="0.001" inputmode="decimal" data-act="${p}-sl" data-id="${s.id || ''}" data-combo="${esc(keyOf(s))}" data-date="${s.date || dateOf(ui.day)}" value="${esc(s.sl || '')}" placeholder="SL tấn" title="Sản lượng trong ngày (tấn)" aria-label="Sản lượng ${esc(E.crewName(kind, s))}">` : `<div class="muted small mono">SL ${F.t(+s.sl || 0)} t</div>`)
-        + (KC() && +s.sl > 0 ? (canE ? `<input type="number" class="sl-in kc-sl${+s.kc ? ' own' : ''}" min="0" step="0.001" inputmode="decimal" data-act="${p}-kc" data-id="${s.id || ''}" value="${esc(s.kc || '')}" placeholder="KC tấn" title="Kết chuyển sang năm sau (tấn) — tính riêng ở Bảng lương A1; trong năm = sản lượng − kết chuyển" aria-label="Kết chuyển ${esc(E.crewName(kind, s))}">${+s.kc ? `<div class="kc-tag mono">Trong năm ${F.t((+s.sl || 0) - (+s.kc || 0))} t</div>` : ''}`
+        + (KC() ? (canE ? `<input type="number" class="sl-in kc-sl${+s.kc ? ' own' : ''}" min="0" step="0.001" inputmode="decimal" data-act="${p}-kc" data-id="${s.id || ''}" data-combo="${esc(keyOf(s))}" data-date="${s.date || dateOf(ui.day)}" value="${esc(s.kc || '')}" placeholder="KC tấn" title="Kết chuyển sang năm sau (tấn) — nhập riêng, không trừ vào sản lượng thường; tính lương riêng ở Bảng lương A1" aria-label="Kết chuyển ${esc(E.crewName(kind, s))}">`
           : (+s.kc ? `<div class="kc-tag mono">KC ${F.t(+s.kc)} t</div>` : '')) : '') : '')
       + (C.autoQk ? (q => `<div class="small mono qk-auto" title="Tự lấy từ Giao nhận mủ (quy khô ngày)">${q && q[keyOf(s)] ? 'QK ' + F.kg(q[keyOf(s)]) + ' kg' : '<span class="muted">QK —</span>'}</div>`)(dayQkCache()) : '')
       + (canE ? `<div><button class="btn xs" data-act="${p}-bulk" data-v="1" data-id="${s.id || ''}" data-combo="${esc(keyOf(s))}" title="Chấm đủ công cho cả danh sách">✓ ${allLbl()}</button></div>` : '');
@@ -490,11 +490,14 @@
       keys.forEach((k, i) => { input[k] = v[i]; });
       App.run(() => A.saveCrew(kind, input), 'Đã lưu sản lượng');
     });
-    // Kết chuyển của cột (Cán ủ): sửa bản ghi đã có sản lượng
+    // Kết chuyển của cột (Cán ủ): nhập riêng, cột chưa có sản lượng thường cũng nhập được
     App.on('change', `${p}-kc`, el => {
-      const s = el.dataset.id ? DB.get(C.store, el.dataset.id) : null;
-      if (!s) return App.toast('Nhập sản lượng của cột trước', 'bad');
-      App.run(() => A.saveCrew(kind, Object.assign({}, s, { kc: String(el.value).replace(',', '.') })), 'Đã lưu kết chuyển');
+      const kc = String(el.value).replace(',', '.'), s = el.dataset.id ? DB.get(C.store, el.dataset.id) : null;
+      if (s) return App.run(() => A.saveCrew(kind, Object.assign({}, s, { kc })), 'Đã lưu kết chuyển');
+      if (!(+kc > 0)) return;
+      const v = el.dataset.combo.split('|'), input = withKv({ date: el.dataset.date, sl: 0, kc, members: [] });
+      keys.forEach((k, i) => { input[k] = v[i]; });
+      App.run(() => A.saveCrew(kind, input), 'Đã lưu kết chuyển');
     });
     App.on('click', `${p}-gc`, el => { ui.gc = el.dataset.v; App.render(); });
     App.on('change', `${p}-combo`, el => { ui.combo = el.value; App.render(); });

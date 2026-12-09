@@ -388,7 +388,7 @@
       if (other + m.w > cap + 1e-9) throw new ActionError(`${DB.get('employees', m.emp).name}: một ngày tối đa ${vn(cap)} công${other ? ` (đã chấm ${vn(other)} công ở cột khác)` : ''}`);
     });
     // Phân hệ có sản lượng (cán ủ, chế biến, xe nâng): được lưu sản lượng ngày trước khi chấm công
-    if (!members.length && !(C.sl && nonNeg(input.sl, 'Sản lượng') > 0)) {
+    if (!members.length && !(C.sl && (nonNeg(input.sl, 'Sản lượng') > 0 || (fac().ketChuyen && nonNeg(input.kc !== undefined ? input.kc : (old || {}).kc, 'Sản lượng kết chuyển') > 0)))) {
       // Cột đã lưu (vd chỉ có sản lượng), nay không còn người và xóa sản lượng: xóa bản ghi của cột
       if (old) { await DB.write([{ store: C.store, del: old.id }]); await autoSang(date, old.members.map(m => m.emp)); return null; }
       throw new ActionError('Chọn ít nhất một người');
@@ -396,13 +396,11 @@
     const out = Object.assign({}, old || {}, rec, { id: old ? old.id : uid(kind.toUpperCase()), period: pid, date, members, note: String(input.note || '').trim() });
     // Nhà máy, xe nâng: sản lượng (tấn) của cột trong ngày
     if (C.sl) out.sl = nonNeg(input.sl, 'Sản lượng');
-    // Kết chuyển sang năm sau (Chư Sê, cột nhập sản lượng tay như Cán ủ): tấn kết chuyển của cột, không vượt sản lượng; không gửi thì giữ số cũ
+    // Kết chuyển sang năm sau (Chư Sê, cột nhập sản lượng tay như Cán ủ): tấn kết chuyển của cột, nhập riêng, không trừ vào sản lượng thường; không gửi thì giữ số cũ
     if (C.sl && !C.autoSl && fac().ketChuyen && input.kc !== undefined) {
       const kc = nonNeg(input.kc, 'Sản lượng kết chuyển');
-      if (kc > out.sl + 1e-9) throw new ActionError(`Kết chuyển (${vn(kc)} t) lớn hơn sản lượng của cột (${vn(out.sl)} t)`);
       if (kc) out.kc = kc; else delete out.kc;
     }
-    if (out.kc && out.kc > (out.sl || 0) + 1e-9) throw new ActionError(`Sản lượng (${vn(out.sl || 0)} t) nhỏ hơn phần kết chuyển đã nhập (${vn(out.kc)} t); sửa kết chuyển trước`);
     await DB.write([{ store: C.store, value: out }]);
     await autoSang(date, members.concat(old ? old.members : []).map(m => m.emp));
     return out;
@@ -678,14 +676,12 @@
       if (!def) throw new ActionError('Dòng loại mủ không hợp lệ');
       const banh = nonNeg(r.banh, `${def.label} · số bánh`), qty = nonNeg(r.qty, `${def.label} · khối lượng`);
       if (banh && !qty) throw new ActionError(`${def.label}: có số bánh nhưng chưa có khối lượng`);
-      // Kết chuyển sang năm sau (nhà máy bật ketChuyen): số bánh / tấn kết chuyển không vượt tổng của dòng
+      // Kết chuyển sang năm sau (nhà máy bật ketChuyen): số bánh / tấn kết chuyển nhập riêng, không trừ vào số bánh / khối lượng thường của dòng
       const kc = fac().ketChuyen ? { kcBanh: nonNeg(r.kcBanh, `${def.label} · số bánh kết chuyển`), kcQty: nonNeg(r.kcQty, `${def.label} · tấn kết chuyển`) } : {};
-      if (kc.kcBanh > banh) throw new ActionError(`${def.label}: số bánh kết chuyển (${kc.kcBanh}) lớn hơn số bánh của dòng (${banh})`);
-      if (kc.kcQty > qty + 1e-9) throw new ActionError(`${def.label}: tấn kết chuyển (${kc.kcQty}) lớn hơn khối lượng của dòng (${qty})`);
       if (kc.kcBanh && !kc.kcQty) throw new ActionError(`${def.label}: có số bánh kết chuyển nhưng chưa có tấn kết chuyển`);
       if (!kc.kcBanh) delete kc.kcBanh; if (!kc.kcQty) delete kc.kcQty;
       return Object.assign({ row: def.id, banh, qty, quality: String(r.quality || '').trim(), note: String(r.note || '').trim(), pallet: def.canGo ? (r.pallet === 'go' ? 'go' : 'sat') : undefined }, kc);
-    }).filter(r => r.qty || r.banh);
+    }).filter(r => r.qty || r.banh || r.kcQty || r.kcBanh);
     if (!rows.length) throw new ActionError('Phiếu chưa có khối lượng loại mủ nào');
     const rec = Object.assign({}, old || {}, {
       id: old ? old.id : nextSlipCode(pid), period: pid, date, timeFrom: input.timeFrom || '', timeTo: input.timeTo || '',
